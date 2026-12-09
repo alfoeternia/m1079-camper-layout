@@ -811,6 +811,12 @@ function goSpot(i){
   bedTarget = down ? BED_DOWN : BED_UP; tB.setAttribute('aria-pressed', String(down)); if (reduce) bedG.position.y = bedTarget;
   vrSay(s.name + '  ·  ' + (vrIdx + 1) + ' of ' + VR_SPOTS.length);
 }
+let wakeLock = null;
+async function keepAwake(){
+  if (!vr || wakeLock || !('wakeLock' in navigator)) return;
+  try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch (err) { wakeLock = null; }
+}
+document.addEventListener('visibilitychange', () => { if (vr && document.visibilityState === 'visible') keepAwake(); });
 function enterVR(){
   // everything that needs the tap's permission starts synchronously here
   const el = document.documentElement, fsReq = el.requestFullscreen || el.webkitRequestFullscreen;
@@ -826,6 +832,7 @@ function enterVR(){
     try { perm = DeviceOrientationEvent.requestPermission().catch(() => 'denied'); } catch (err) { perm = Promise.resolve('denied'); }
   }
   vr = true; gotSensor = false; sensorQ = null;
+  keepAwake();
   document.body.classList.add('vr');
   labelRenderer.domElement.style.display = 'none';
   cP.enabled = false; cO.enabled = false;
@@ -845,6 +852,7 @@ function enterVR(){
 function exitVR(){
   if (!vr) return;
   vr = false;
+  if (wakeLock){ try { wakeLock.release(); } catch (err) {} wakeLock = null; }
   document.body.classList.remove('vr');
   window.removeEventListener('deviceorientation', onOrient);
   try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (err) {}
